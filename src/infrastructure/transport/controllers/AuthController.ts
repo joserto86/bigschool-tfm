@@ -2,7 +2,15 @@ import { Request, Response } from "express";
 import { LoginUseCase } from "../../../domain/Auth/LoginUseCase";
 import { ChangePasswordUseCase } from "../../../domain/Auth/ChangePasswordUseCase";
 import { RefreshTokenUseCase } from "../../../domain/Auth/RefreshTokenUseCase";
-import { AuthenticationFailedError, InvalidLoginRequestError, InvalidPasswordRequestError } from "../../../domain/Auth/Error";
+import { RegisterUseCase } from "../../../domain/Auth/RegisterUseCase";
+import {
+	AuthenticationFailedError,
+	EmailAlreadyExistsError,
+	InvalidLoginRequestError,
+	InvalidPasswordRequestError,
+	InvalidRegisterRequestError,
+	PhoneAlreadyExistsError,
+} from "../../../domain/Auth/Error";
 import { LoginResultDto } from "../../../domain/Auth/dto/LoginResultDto";
 
 function getRefreshTokenCookie(request: Request): string | undefined {
@@ -29,6 +37,7 @@ export class AuthController {
 		private readonly loginUseCase: LoginUseCase,
 		private readonly changePasswordUseCase: ChangePasswordUseCase,
 		private readonly refreshTokenUseCase: RefreshTokenUseCase,
+		private readonly registerUseCase: RegisterUseCase,
 	) {}
 
 	private sendTokenResponse(res: Response, result: LoginResultDto): void {
@@ -77,6 +86,32 @@ export class AuthController {
 				res.status(401).json({
 					code: "AUTHENTICATION_FAILED",
 					message: "Authentication failed.",
+				});
+				return;
+			}
+			throw error;
+		}
+	};
+
+	register = async (req: Request, res: Response): Promise<void> => {
+		try {
+			const result = await this.registerUseCase.execute(req.body);
+			res.status(201).json(result);
+		} catch (error) {
+			if (error instanceof InvalidRegisterRequestError) {
+				res.status(400).json({
+					code: "INVALID_REQUEST",
+					message: error.message,
+				});
+				return;
+			}
+			if (
+				error instanceof EmailAlreadyExistsError ||
+				error instanceof PhoneAlreadyExistsError
+			) {
+				res.status(409).json({
+					code: "CONFLICT",
+					message: error.message,
 				});
 				return;
 			}

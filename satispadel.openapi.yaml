@@ -326,7 +326,7 @@ paths:
       tags: [Auth]
       summary: Iniciar sesión
       description: |
-        Autentica al usuario mediante email y contraseña. El refresh token se establece únicamente en una cookie HttpOnly, Secure y SameSite=Strict para no exponerlo a scripts del cliente.
+        Autentica al usuario mediante email y contraseña. Las cuentas inactivas no pueden iniciar sesión. El refresh token se establece únicamente en una cookie HttpOnly, Secure y SameSite=Strict para no exponerlo a scripts del cliente.
       operationId: login
       security: []
       requestBody:
@@ -360,6 +360,52 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+
+  /api/auth/register:
+    post:
+      tags: [Auth]
+      summary: Registrar usuario
+      description: |
+        Crea una cuenta pública con estado inactivo y sin privilegios de administración. La cuenta no queda autenticada ni se generan tokens; un administrador debe activarla antes de que pueda iniciar sesión.
+      operationId: register
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+            example:
+              name: Alex
+              surname: Jugador
+              email: jugador@example.com
+              phone: '+34600111222'
+              password: contraseña-segura
+      responses:
+        '201':
+          description: Cuenta creada en estado inactivo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterResponse'
+              example:
+                playerId: player-123
+                name: Alex
+                surname: Jugador
+                email: jugador@example.com
+                phone: '+34600111222'
+                active: false
+                isAdmin: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      x-business-rules:
+        - The request must contain exactly name, surname, email, phone, and password.
+        - Email is normalized to lowercase and name, surname, and phone are trimmed.
+        - Email and phone must be unique; conflicts return 409 with code CONFLICT without revealing existing account data.
+        - Public registration always creates an inactive, non-administrator account.
+        - Registration does not authenticate the user or issue tokens.
 
   /api/auth/password:
     post:
@@ -1079,6 +1125,71 @@ components:
           type: string
           format: password
           minLength: 1
+    RegisterRequest:
+      type: object
+      additionalProperties: false
+      required: [name, surname, email, phone, password]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          description: Obligatorio; se eliminan los espacios externos.
+          example: Alex
+        surname:
+          type: string
+          minLength: 1
+          description: Obligatorio; se eliminan los espacios externos.
+          example: Jugador
+        email:
+          type: string
+          format: email
+          description: Obligatorio; se normaliza a minúsculas.
+          example: jugador@example.com
+        phone:
+          type: string
+          minLength: 1
+          description: Obligatorio; se eliminan los espacios externos.
+          example: '+34600111222'
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 128
+          writeOnly: true
+    RegisterResponse:
+      type: object
+      required: [playerId, name, surname, email, phone, active, isAdmin]
+      properties:
+        playerId:
+          type: string
+          minLength: 1
+          readOnly: true
+          example: player-123
+        name:
+          type: string
+          minLength: 1
+          example: Alex
+        surname:
+          type: string
+          minLength: 1
+          example: Jugador
+        email:
+          type: string
+          format: email
+          example: jugador@example.com
+        phone:
+          type: string
+          minLength: 1
+          example: '+34600111222'
+        active:
+          type: boolean
+          enum: [false]
+          example: false
+        isAdmin:
+          type: boolean
+          enum: [false]
+          example: false
+      description: Nunca incluye contraseña, hash de contraseña ni tokens.
     ChangePasswordRequest:
       type: object
       required: [currentPassword, newPassword]
@@ -1513,6 +1624,14 @@ components:
               value:
                 code: MATCH_IMMUTABLE
                 message: A CONFIRMED match cannot be modified.
+            emailAlreadyExists:
+              value:
+                code: CONFLICT
+                message: Email already exists.
+            phoneAlreadyExists:
+              value:
+                code: CONFLICT
+                message: Phone already exists.
   securitySchemes:
     bearerAuth:
       type: http
@@ -1524,6 +1643,6 @@ components:
         El servidor verifica la firma (HS256), el emisor, la audiencia, la expiración y la presencia del claim `sub`.
         Si el token falta, está mal formado o no es válido, responde `401` con el error `AUTHENTICATION_FAILED`.
 # Seguridad por defecto: todas las operaciones requieren JWT salvo que declaren `security: []`.
-# Rutas públicas: POST /api/auth/login y POST /api/auth/refresh.
+# Rutas públicas: POST /api/auth/login, POST /api/auth/register y POST /api/auth/refresh.
 security:
   - bearerAuth: []

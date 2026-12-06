@@ -51,6 +51,12 @@ export class PrismaPlayerRepository implements IPlayerRepository {
 		return user;
 	}
 
+	async findByPhone(phone: string): Promise<Player | null> {
+		return this.prisma.player.findUnique({
+			where: { phone: phone.trim() },
+		});
+	}
+
 	async findById(playerId: string): Promise<Player | null> {
 		const player = await this.prisma.player.findUnique({
 			where: { id: playerId, active: true },
@@ -68,9 +74,9 @@ export class PrismaPlayerRepository implements IPlayerRepository {
 					surname: input.surname,
 					nickname: input.nickname,
 					position: input.position,
-					email: input.email,
+					email: input.email.trim().toLowerCase(),
 					passwordHash: input.passwordHash,
-					phone: input.phone,
+					phone: input.phone.trim(),
 					active: input.active,
 					isAdmin: false,
 				},

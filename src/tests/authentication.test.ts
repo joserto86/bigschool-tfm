@@ -1,5 +1,5 @@
 import request from "supertest";
-import { jwtVerify } from "jose";
+import { jwtVerify, SignJWT } from "jose";
 import { describe, expect, it, beforeEach, afterEach, vi } from "vitest";
 import { createApp } from "../app";
 import { Application } from "express";
@@ -98,6 +98,188 @@ describe("Authentication", () => {
 				code: "AUTHENTICATION_FAILED",
 				message: "Authentication failed.",
 			});
+		});
+	});
+
+	describe("POST /api/auth/register", () => {
+		const registration = {
+			name: "Alex",
+			surname: "Jugador",
+			email: "jugador@example.com",
+			phone: "+34999000111",
+			password: "secure-password",
+		};
+
+		function register(overrides: Record<string, unknown> = {}) {
+			return request(app)
+				.post("/api/auth/register")
+				.send({ ...registration, ...overrides });
+		}
+
+		it("creates an inactive non-admin account and returns only public fields", async () => {
+			const response = await register({
+				name: " Alex ",
+				surname: " Jugador ",
+				email: " JUGADOR@EXAMPLE.COM ",
+				phone: " +34999000111 ",
+			});
+
+			expect(response.status).toBe(201);
+			expect(response.body).toMatchObject({
+				playerId: expect.any(String),
+				name: "Alex",
+				surname: "Jugador",
+				email: "jugador@example.com",
+				phone: "+34999000111",
+				active: false,
+				isAdmin: false,
+			});
+			expect(Object.keys(response.body).sort()).toEqual(
+				[
+					"active",
+					"email",
+					"isAdmin",
+					"name",
+					"phone",
+					"playerId",
+					"surname",
+				].sort(),
+			);
+			expect(response.body).not.toHaveProperty("password");
+			expect(response.body).not.toHaveProperty("passwordHash");
+			expect(response.body).not.toHaveProperty("accessToken");
+			expect(response.body).not.toHaveProperty("refreshToken");
+			expect(response.headers["set-cookie"]).toBeUndefined();
+		});
+
+		it.each(["name", "surname", "email", "phone", "password"])(
+			"rejects a request without %s",
+			async (field) => {
+				const input: Record<string, unknown> = { ...registration };
+				delete input[field];
+
+				const response = await request(app)
+					.post("/api/auth/register")
+					.send(input);
+
+				expect(response.status).toBe(400);
+				expect(response.body).toMatchObject({
+					code: "INVALID_REQUEST",
+					message: expect.any(String),
+				});
+			},
+		);
+
+		it.each([
+			["an invalid email address", { email: "not-an-email" }],
+			["a password shorter than the minimum", { password: "short" }],
+			["a password longer than the maximum", { password: "x".repeat(129) }],
+			["a name containing only spaces", { name: "   " }],
+			["a surname containing only spaces", { surname: "   " }],
+			["a phone containing only spaces", { phone: "   " }],
+		])("rejects %s", async (_case, overrides) => {
+			const response = await register(overrides);
+
+			expect(response.status).toBe(400);
+			expect(response.body).toMatchObject({
+				code: "INVALID_REQUEST",
+				message: expect.any(String),
+			});
+		});
+
+		it("rejects fields outside the registration contract", async () => {
+			const response = await register({
+				active: true,
+				isAdmin: true,
+				nickname: "unrequested-field",
+			});
+
+			expect(response.status).toBe(400);
+			expect(response.body).toMatchObject({
+				code: "INVALID_REQUEST",
+				message: expect.any(String),
+			});
+		});
+
+		it("rejects an email that is already registered after normalization", async () => {
+			const created = await register({ email: " ALEX@EXAMPLE.COM " });
+			expect(created.status).toBe(201);
+
+			const duplicate = await register({ email: "alex@example.com" });
+
+			expect(duplicate.status).toBe(409);
+			expect(duplicate.body).toMatchObject({
+				code: "CONFLICT",
+				message: "Email already exists.",
+			});
+		});
+
+		it("rejects a phone that is already registered after trimming", async () => {
+			const created = await register({ phone: " +34999000111 " });
+			expect(created.status).toBe(201);
+
+			const duplicate = await register({
+				email: "another@example.com",
+				phone: "+34999000111",
+			});
+
+			expect(duplicate.status).toBe(409);
+			expect(duplicate.body).toMatchObject({
+				code: "CONFLICT",
+				message: "Phone already exists.",
+			});
+		});
+
+		it("does not allow the newly registered inactive account to log in", async () => {
+			const created = await register();
+			expect(created.status).toBe(201);
+
+			const login = await request(app).post("/api/auth/login").send({
+				email: registration.email,
+				password: registration.password,
+			});
+
+			expect(login.status).toBe(401);
+			expect(login.body).toMatchObject({
+				code: "AUTHENTICATION_FAILED",
+				message: "Authentication failed.",
+			});
+		});
+
+		it("allows an administrator to activate the account before login", async () => {
+			const jwtSecret = "registration-admin-secret-that-is-at-least-32-bytes";
+			vi.stubEnv("JWT_SECRET", jwtSecret);
+			const registrationApp = createApp();
+			const adminToken = await new SignJWT({ isAdmin: true })
+				.setProtectedHeader({ alg: "HS256" })
+				.setSubject("registration-admin")
+				.setIssuer("satispadel-api")
+				.setAudience("satispadel-client")
+				.setIssuedAt()
+				.setExpirationTime("15m")
+				.sign(new TextEncoder().encode(jwtSecret));
+
+			const created = await request(registrationApp)
+				.post("/api/auth/register")
+				.send(registration);
+			expect(created.status).toBe(201);
+
+			const activation = await request(registrationApp)
+				.patch(`/api/admin/players/${created.body.playerId}/status`)
+				.set("Authorization", `Bearer ${adminToken}`)
+				.send({ active: true });
+
+			expect(activation.status).toBe(200);
+			expect(activation.body.active).toBe(true);
+
+			const login = await request(registrationApp)
+				.post("/api/auth/login")
+				.send({
+					email: registration.email,
+					password: registration.password,
+				});
+			expect(login.status).toBe(200);
+			expect(login.body.accessToken).toEqual(expect.any(String));
 		});
 	});
 

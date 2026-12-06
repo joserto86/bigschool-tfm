@@ -14,7 +14,7 @@ export class AdminPlayerNotFoundError extends Error {
 
 export class AdminPlayerConflictError extends Error {
 	constructor() {
-		super("A player with this email or nickname already exists.");
+		super("A player with this email, phone, or nickname already exists.");
 		this.name = "AdminPlayerConflictError";
 	}
 }

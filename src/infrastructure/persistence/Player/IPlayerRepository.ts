@@ -17,6 +17,8 @@ export interface IPlayerRepository {
 
 	findByEmail(email: string): Promise<Player | null>;
 
+	findByPhone(phone: string): Promise<Player | null>;
+
 	findById(playerId: string): Promise<Player | null>;
 
 	update(

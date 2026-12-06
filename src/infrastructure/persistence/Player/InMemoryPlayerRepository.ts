@@ -94,6 +94,15 @@ export class InMemoryPlayerRepository implements IPlayerRepository {
 		);
 	}
 
+	async findByPhone(phone: string): Promise<Player | null> {
+		const normalizedPhone = phone.trim();
+		return (
+			this.players.find(
+				(player) => player.phone?.trim() === normalizedPhone,
+			) || null
+		);
+	}
+
 	async findById(id: string): Promise<Player | null> {
 		for (const player of this.players.values()) {
 			if (player.id === id) {
@@ -105,10 +114,12 @@ export class InMemoryPlayerRepository implements IPlayerRepository {
 
 	async create(input: AdminPlayerCreate): Promise<Player | null> {
 		const email = input.email.trim().toLowerCase();
+		const phone = input.phone.trim();
 		if (
 			this.players.some(
 				(player) =>
 					player.email.trim().toLowerCase() === email ||
+					player.phone?.trim() === phone ||
 					(input.nickname !== null && player.nickname === input.nickname),
 			)
 		) {
@@ -123,7 +134,7 @@ export class InMemoryPlayerRepository implements IPlayerRepository {
 			nickname: input.nickname,
 			position: input.position,
 			email,
-			phone: input.phone,
+			phone,
 			passwordHash: input.passwordHash,
 			isAdmin: input.isAdmin,
 			active: input.active,
@@ -145,12 +156,23 @@ export class InMemoryPlayerRepository implements IPlayerRepository {
 		}
 
 		const email = update.email?.trim().toLowerCase();
+		const phone = update.phone?.trim();
 		if (
 			email &&
 			this.players.some(
 				(candidate) =>
 					candidate.id !== playerId &&
 					candidate.email.trim().toLowerCase() === email,
+			)
+		) {
+			return { status: "conflict" };
+		}
+
+		if (
+			phone &&
+			this.players.some(
+				(candidate) =>
+					candidate.id !== playerId && candidate.phone?.trim() === phone,
 			)
 		) {
 			return { status: "conflict" };
@@ -167,9 +189,13 @@ export class InMemoryPlayerRepository implements IPlayerRepository {
 			return { status: "conflict" };
 		}
 
-		Object.assign(player, update, email ? { email } : {}, {
-			updatedAt: new Date(),
-		});
+		Object.assign(
+			player,
+			update,
+			email ? { email } : {},
+			phone ? { phone } : {},
+			{ updatedAt: new Date() },
+		);
 		return { status: "updated", player: { ...player } };
 	}
 

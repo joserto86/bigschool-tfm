@@ -44,7 +44,7 @@ describe("Admin Players API", () => {
 				surname: "Apellido Jugador",
 				email: "alex@example.com",
 				password: "secure-password",
-				phone: "+34600111222",
+				phone: "+34999000112",
 				active: true,
 				...overrides,
 			});
@@ -112,7 +112,7 @@ describe("Admin Players API", () => {
 				name: " Alex Jugador ",
 				email: " ALEX@EXAMPLE.COM ",
 				password: "secure-password",
-				phone: "+34600111222",
+				phone: "+34999000112",
 				active: true,
 				isAdmin: false,
 			});
@@ -122,7 +122,7 @@ describe("Admin Players API", () => {
 				name: "Alex Jugador",
 				surname: "Apellido Jugador",
 				email: "alex@example.com",
-				phone: "+34600111222",
+				phone: "+34999000112",
 				active: true,
 				isAdmin: false,
 				position: null,
@@ -147,7 +147,10 @@ describe("Admin Players API", () => {
 			expect(invalid.body.code).toBe("INVALID_REQUEST");
 
 			await createPlayer();
-			const duplicate = await createPlayer({ email: " ALEX@example.com " });
+			const duplicate = await createPlayer({
+				email: " ALEX@example.com ",
+				phone: "+34999000113",
+			});
 			expect(duplicate.status).toBe(409);
 			expect(duplicate.body.code).toBe("CONFLICT");
 		});
@@ -187,6 +190,7 @@ describe("Admin Players API", () => {
 			const duplicateNickname = await createPlayer({
 				email: "duplicate-nickname@example.com",
 				nickname: "ace",
+				phone: "+34999000113",
 			});
 			expect(duplicateNickname.status).toBe(409);
 			expect(duplicateNickname.body.code).toBe("CONFLICT");
@@ -461,6 +465,7 @@ describe("Admin Players API", () => {
 			const second = await createPlayer({
 				email: "second-nickname@example.com",
 				nickname: "partner",
+				phone: "+34999000113",
 			});
 			const response = await request(app)
 				.patch(`/api/admin/players/${second.body.id}`)
