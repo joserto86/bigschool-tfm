@@ -412,4 +412,91 @@ describe("Authentication", () => {
 			});
 		});
 	});
+
+	describe("POST /api/auth/logout", () => {
+		async function loginAndGetToken(
+			appInstance: Application,
+			email = "player@example.com",
+			password = "correct-password",
+		): Promise<string> {
+			vi.stubEnv(
+				"JWT_SECRET",
+				"test-secret-that-is-at-least-32-bytes-long",
+			);
+			const loginResponse = await request(appInstance)
+				.post("/api/auth/login")
+				.send({ email, password });
+			expect(loginResponse.status).toBe(200);
+			return loginResponse.body.accessToken;
+		}
+
+		it("closes the session with a valid access token and returns 204 without body", async () => {
+			const logoutApp = createApp();
+			const accessToken = await loginAndGetToken(logoutApp);
+
+			const response = await request(logoutApp)
+				.post("/api/auth/logout")
+				.set("Authorization", `Bearer ${accessToken}`);
+
+			expect(response.status).toBe(204);
+			expect(response.body).toEqual({});
+			expect(response.body).not.toHaveProperty("message");
+			expect(response.body).not.toHaveProperty("accessToken");
+			expect(response.body).not.toHaveProperty("refreshToken");
+			expect(response.headers["set-cookie"]).toBeUndefined();
+		});
+
+		it("rejects a request without an access token", async () => {
+			const response = await request(app).post("/api/auth/logout");
+
+			expect(response.status).toBe(401);
+			expect(response.body).toMatchObject({
+				code: "AUTHENTICATION_FAILED",
+				message: "Authentication failed.",
+			});
+		});
+
+		it("rejects an invalid access token", async () => {
+			const response = await request(app)
+				.post("/api/auth/logout")
+				.set("Authorization", "Bearer invalid-access-token");
+
+			expect(response.status).toBe(401);
+			expect(response.body).toMatchObject({
+				code: "AUTHENTICATION_FAILED",
+				message: "Authentication failed.",
+			});
+		});
+
+		it("revokes the refresh token so it cannot be used to renew the access token", async () => {
+			vi.stubEnv(
+				"JWT_SECRET",
+				"test-secret-that-is-at-least-32-bytes-long",
+			);
+			const logoutApp = createApp();
+			const loginResponse = await request(logoutApp)
+				.post("/api/auth/login")
+				.send({ email: "player@example.com", password: "correct-password" });
+			expect(loginResponse.status).toBe(200);
+			const originalCookie = expectRefreshCookie(
+				loginResponse.headers["set-cookie"]?.[0],
+				loginResponse.body.refreshTokenExpiresAt,
+			);
+			const accessToken = loginResponse.body.accessToken;
+
+			const logoutResponse = await request(logoutApp)
+				.post("/api/auth/logout")
+				.set("Authorization", `Bearer ${accessToken}`);
+			expect(logoutResponse.status).toBe(204);
+
+			const refreshResponse = await request(logoutApp)
+				.post("/api/auth/refresh")
+				.set("Cookie", originalCookie);
+			expect(refreshResponse.status).toBe(401);
+			expect(refreshResponse.body).toMatchObject({
+				code: "AUTHENTICATION_FAILED",
+				message: "Authentication failed.",
+			});
+		});
+	});
 });

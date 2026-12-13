@@ -3,6 +3,7 @@ import { LoginUseCase } from "../../../domain/Auth/LoginUseCase";
 import { ChangePasswordUseCase } from "../../../domain/Auth/ChangePasswordUseCase";
 import { RefreshTokenUseCase } from "../../../domain/Auth/RefreshTokenUseCase";
 import { RegisterUseCase } from "../../../domain/Auth/RegisterUseCase";
+import { LogoutUseCase } from "../../../domain/Auth/LogoutUseCase";
 import {
 	AuthenticationFailedError,
 	EmailAlreadyExistsError,
@@ -38,6 +39,7 @@ export class AuthController {
 		private readonly changePasswordUseCase: ChangePasswordUseCase,
 		private readonly refreshTokenUseCase: RefreshTokenUseCase,
 		private readonly registerUseCase: RegisterUseCase,
+	private readonly logoutUseCase: LogoutUseCase,
 	) {}
 
 	private sendTokenResponse(res: Response, result: LoginResultDto): void {
@@ -169,5 +171,19 @@ export class AuthController {
 			}
 			throw error;
 		}
+	};
+
+	logout = async (req: Request, res: Response): Promise<void> => {
+		const playerId = req.auth?.playerId;
+		if (!playerId) {
+			res.status(401).json({
+				code: "AUTHENTICATION_FAILED",
+				message: "Authentication failed.",
+			});
+			return;
+		}
+
+		await this.logoutUseCase.execute(playerId);
+		res.status(204).end();
 	};
 }

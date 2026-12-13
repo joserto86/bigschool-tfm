@@ -1,6 +1,7 @@
 import { RequestHandler, Router } from "express";
 import { ChangePasswordUseCase } from "../../../domain/Auth/ChangePasswordUseCase";
 import { LoginUseCase } from "../../../domain/Auth/LoginUseCase";
+import { LogoutUseCase } from "../../../domain/Auth/LogoutUseCase";
 import { RegisterUseCase } from "../../../domain/Auth/RegisterUseCase";
 import { RefreshTokenUseCase } from "../../../domain/Auth/RefreshTokenUseCase";
 import { AuthController } from "../controllers/AuthController";
@@ -22,17 +23,20 @@ export function createAuthRouter(
 		signingKey,
 	);
 	const registerUseCase = new RegisterUseCase(playerRepository);
+	const logoutUseCase = new LogoutUseCase(authRepository);
 
 	const authController = new AuthController(
 		loginUseCase,
 		changePasswordUseCase,
 		refreshTokenUseCase,
 		registerUseCase,
+		logoutUseCase,
 	);
 
 	router.post("/login", authController.login);
 	router.post("/register", authController.register);
 	router.post("/password", authenticate, authController.changePassword);
+	router.post("/logout", authenticate, authController.logout);
 	router.post("/refresh", authController.refresh);
 
 	return router;

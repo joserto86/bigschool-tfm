@@ -469,6 +469,26 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
 
+  /api/auth/logout:
+    post:
+      tags: [Auth]
+      summary: Cerrar sesión
+      description: |
+        Revoca los refresh tokens activos del usuario autenticado, impidiendo futuras
+        renovaciones de access token. El JWT de acceso ya emitido sigue siendo válido
+        hasta expirar naturalmente.
+
+        La identidad del usuario se obtiene del claim `sub` del JWT de acceso;
+        nunca de un identificador proporcionado por el cliente.
+      operationId: logout
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Sesión cerrada correctamente.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
   /api/players/me:
     get:
       tags: [Players]
@@ -1655,5 +1675,6 @@ components:
         Si el token falta, está mal formado o no es válido, responde `401` con el error `AUTHENTICATION_FAILED`.
 # Seguridad por defecto: todas las operaciones requieren JWT salvo que declaren `security: []`.
 # Rutas públicas: POST /api/auth/login, POST /api/auth/register y POST /api/auth/refresh.
+# Rutas protegidas: POST /api/auth/logout y POST /api/auth/password.
 security:
   - bearerAuth: []
