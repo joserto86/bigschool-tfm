@@ -98,7 +98,7 @@ export class InMemoryPlayerRepository implements IPlayerRepository {
 		const normalizedPhone = phone.trim();
 		return (
 			this.players.find(
-				(player) => player.phone?.trim() === normalizedPhone,
+				(player) => player.phone.trim() === normalizedPhone,
 			) || null
 		);
 	}
@@ -119,7 +119,7 @@ export class InMemoryPlayerRepository implements IPlayerRepository {
 			this.players.some(
 				(player) =>
 					player.email.trim().toLowerCase() === email ||
-					player.phone?.trim() === phone ||
+					player.phone.trim() === phone ||
 					(input.nickname !== null && player.nickname === input.nickname),
 			)
 		) {
@@ -172,7 +172,7 @@ export class InMemoryPlayerRepository implements IPlayerRepository {
 			phone &&
 			this.players.some(
 				(candidate) =>
-					candidate.id !== playerId && candidate.phone?.trim() === phone,
+					candidate.id !== playerId && candidate.phone.trim() === phone,
 			)
 		) {
 			return { status: "conflict" };
@@ -266,7 +266,7 @@ export class InMemoryPlayerRepository implements IPlayerRepository {
 				nickname: null,
 				position: null,
 				email,
-				phone: null,
+				phone: `+3460000000${index}`,
 				passwordHash: crypto.randomUUID(),
 				isAdmin: false,
 				active: true,

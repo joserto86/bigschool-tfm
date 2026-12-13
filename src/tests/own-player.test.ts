@@ -161,6 +161,36 @@ describe("Own player API", () => {
 		});
 
 		it.each([
+			["null", null],
+			["empty", ""],
+			["whitespace-only", "   "],
+		])("rejects a %s phone number", async (_case, phone) => {
+			const accessToken = await getAccessToken();
+			const response = await request(app)
+				.patch("/api/players/me")
+				.set("Authorization", `Bearer ${accessToken}`)
+				.send({ phone });
+
+			expect(response.status).toBe(400);
+			expect(response.body).toMatchObject({
+				code: "INVALID_REQUEST",
+				message: expect.any(String),
+			});
+		});
+
+		it("retains the current phone when it is omitted from a partial update", async () => {
+			const accessToken = await getAccessToken();
+			const response = await request(app)
+				.patch("/api/players/me")
+				.set("Authorization", `Bearer ${accessToken}`)
+				.send({ name: "Updated without changing phone" });
+
+			expect(response.status).toBe(200);
+			expect(response.body.phone).toBe("+34600111222");
+			expect(response.body.phone).toEqual(expect.any(String));
+		});
+
+		it.each([
 			["active", { active: false }],
 			["isAdmin", { isAdmin: true }],
 		])("rejects attempts to update %s", async (_field, protectedField) => {

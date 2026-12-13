@@ -11,3 +11,10 @@ export class AdminEmailAlreadyExistsError extends Error {
     this.name = "AdminEmailAlreadyExistsError";
   }
 }
+
+export class AdminPhoneAlreadyExistsError extends Error {
+  constructor() {
+    super("A user with this phone number already exists.");
+    this.name = "AdminPhoneAlreadyExistsError";
+  }
+}

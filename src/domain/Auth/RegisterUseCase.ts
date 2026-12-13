@@ -34,10 +34,6 @@ const registerSchema = z
 	.strict();
 
 function toRegisterResult(player: Player): RegisterResultDto {
-	if (player.phone === null) {
-		throw new Error("A registered player must have a phone number.");
-	}
-
 	return {
 		playerId: player.id,
 		name: player.name,

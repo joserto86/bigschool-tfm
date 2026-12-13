@@ -22,6 +22,7 @@ async function main(): Promise<void> {
 			email: await input({ message: "Administrator email" }),
 			name: await input({ message: "Administrator name" }),
 			surname: await input({ message: "Administrator surname" }),
+			phone: await input({ message: "Administrator phone" }),
 			password: await password({
 				message: "Administrator password",
 				mask: "*",

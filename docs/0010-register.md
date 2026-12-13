@@ -228,7 +228,7 @@ model Player {
   nickname      String?  @unique
   position      PlayerPosition?
   passwordHash  String   @map("password_hash")
-  phone         String?  @unique
+  phone         String   @unique
   isAdmin       Boolean  @default(false) @map("is_admin")
   active        Boolean  @default(true) @map("active")
   createdAt     DateTime @default(now()) @map("created_at")
@@ -238,7 +238,7 @@ model Player {
 
 Nota: este documento afecta al registro público. No cambia el valor por defecto global de `active`; debe mantenerse `@default(true)` para no alterar cuentas o altas administrativas existentes. Una vez registrado, `RegisterUseCase` asignará explícitamente `active=false`.
 
-El campo puede seguir admitiendo `NULL` para preservar la compatibilidad con datos creados antes del registro público, pero el registro público exige siempre un teléfono y la restricción `@unique` impide duplicados no nulos.
+`phone` es obligatorio para todas las cuentas de `Player`, no sólo para el registro público. La columna no admite `NULL` ni valores vacíos y debe ser única; las operaciones de creación deben proporcionarlo y las actualizaciones parciales no pueden borrarlo.
 
 El repositorio usará un tipo de creación que exige teléfono:
 
@@ -269,34 +269,37 @@ El adaptador Prisma debe capturar `P2002` y devolver `null`; el caso de uso dist
 
 ## 7. Migración Prisma
 
-`phone` conserva la nulabilidad existente y pasa a `String? @unique`.
-
-La migración debe incluir:
+La restricción `UNIQUE` de `phone` ya se establece en la migración del registro. La migración pendiente debe convertir la columna en obligatoria:
 
 ```sql
-CREATE UNIQUE INDEX "players_phone_key"
-  ON "players"("phone");
+ALTER TABLE "players" ALTER COLUMN "phone" SET NOT NULL;
 ```
 
-Antes de ejecutarla en una base con datos reales se debe verificar que no existen teléfonos duplicados no nulos:
+Antes de ejecutarla en una base con datos reales se deben resolver los teléfonos ausentes o vacíos y comprobar que la normalización no generará duplicados:
 
 ```sql
-SELECT "phone", COUNT(*)
+SELECT "id", "email"
 FROM "players"
-WHERE "phone" IS NOT NULL
-GROUP BY "phone"
+WHERE "phone" IS NULL OR BTRIM("phone") = '';
+```
+
+```sql
+SELECT BTRIM("phone") AS normalized_phone, COUNT(*)
+FROM "players"
+WHERE "phone" IS NOT NULL AND BTRIM("phone") <> ''
+GROUP BY BTRIM("phone")
 HAVING COUNT(*) > 1;
 ```
 
-Si existen teléfonos duplicados, la migración no debe ocultar los datos ni continuar automáticamente: el despliegue debe fallar o requerir una limpieza explícita aprobada. Los valores `NULL` pueden permanecer para conservar las cuentas existentes.
+Los teléfonos existentes deben normalizarse y los registros sin teléfono deben corregirse con datos reales antes de aplicar la migración. No se deben inventar teléfonos, ocultar duplicados ni continuar automáticamente: el despliegue debe bloquearse hasta una limpieza explícita aprobada.
 
 Orden correcto del despliegue:
 
-1. Revisar y resolver datos existentes.
-2. Añadir la migración de única y obligatoriedad.
+1. Revisar y resolver datos ausentes, vacíos y duplicados tras normalización.
+2. Añadir y aplicar la migración `NOT NULL`, conservando la restricción única existente.
 3. Ejecutar `prisma generate`.
 4. Actualizar repositorios e implementaciones.
-5. Añadir las pruebas del endpoint.
+5. Añadir las pruebas del endpoint y de las operaciones CRUD afectadas.
 
 ## 8. Integración con OpenAPI
 

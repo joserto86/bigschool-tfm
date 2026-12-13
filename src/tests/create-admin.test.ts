@@ -26,6 +26,7 @@ describe("CreateAdminUseCase", () => {
 		name: string;
 		surname: string;
 		password: string;
+		phone: string;
 	}) {
 		return useCase.execute(input);
 	}
@@ -37,6 +38,7 @@ describe("CreateAdminUseCase", () => {
 			name: " Ada Admin ",
 			surname: "Admin Surname",
 			password: "secure-password",
+			phone: "+34999000200",
 		});
 
 		const createCall = createAdminSpy.mock.calls[0]?.[0];
@@ -44,10 +46,12 @@ describe("CreateAdminUseCase", () => {
 			email: "admin@example.com",
 			name: "Ada Admin",
 			surname: "Admin Surname",
+			phone: "+34999000200",
 			position: null,
 			isAdmin: true,
 			active: true,
 		});
+		expect(createCall).toHaveProperty("phone", "+34999000200");
 		expect(createCall.passwordHash).not.toBe("secure-password");
 		await expect(
 			verifyPassword("secure-password", createCall.passwordHash),
@@ -61,6 +65,7 @@ describe("CreateAdminUseCase", () => {
 			name: "Admin",
 			surname: "Admin Surname",
 			password: "secure-password",
+			phone: "+34999000201",
 		});
 
 		await expect(
@@ -69,6 +74,7 @@ describe("CreateAdminUseCase", () => {
 				name: "Admin",
 				surname: "Admin Surname",
 				password: "secure-password",
+				phone: "+34999000202",
 			}),
 		).rejects.toBeInstanceOf(AdminEmailAlreadyExistsError);
 	});
@@ -80,12 +86,14 @@ describe("CreateAdminUseCase", () => {
 				name: "Admin",
 				surname: "Admin Surname",
 				password: "secure-password",
+				phone: "+34999000201",
 			}),
 			executeAdmin({
 				email: "admin@example.com",
 				name: "Admin",
 				surname: "Admin Surname",
 				password: "secure-password",
+				phone: "+34999000202",
 			}),
 		]);
 
@@ -111,6 +119,7 @@ describe("CreateAdminUseCase", () => {
 				name: "Admin",
 				surname: "Admin Surname",
 				password: "short",
+				phone: "+34999000200",
 			}),
 		).rejects.toBeInstanceOf(InvalidAdminRequestError);
 		expect(findByEmailSpy).not.toHaveBeenCalled();
@@ -125,12 +134,52 @@ describe("CreateAdminUseCase", () => {
 			name: "Admin",
 			surname: "",
 			password: "secure-password",
+			phone: "+34999000200",
 		};
 
 		await expect(executeAdmin(input)).rejects.toBeInstanceOf(
 			InvalidAdminRequestError,
 		);
 		expect(findByEmailSpy).not.toHaveBeenCalled();
+		expect(createAdminSpy).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		["missing", undefined],
+		["null", null],
+		["empty", ""],
+		["whitespace-only", "   "],
+	])("rejects a %s phone before querying the database", async (_case, phone) => {
+		const findByEmailSpy = vi.spyOn(playerRepository, "findByEmail");
+		const createAdminSpy = vi.spyOn(adminRepository, "createAdmin");
+		const input = {
+			email: "admin@example.com",
+			name: "Admin",
+			surname: "Admin Surname",
+			password: "secure-password",
+			...(phone === undefined ? {} : { phone }),
+		};
+
+		await expect(executeAdmin(input)).rejects.toBeInstanceOf(
+			InvalidAdminRequestError,
+		);
+		expect(findByEmailSpy).not.toHaveBeenCalled();
+		expect(createAdminSpy).not.toHaveBeenCalled();
+	});
+
+	it("rejects a phone number already assigned to another player", async () => {
+		const createAdminSpy = vi.spyOn(adminRepository, "createAdmin");
+
+		await expect(
+			executeAdmin({
+				email: "duplicate-phone@example.com",
+				name: "Admin",
+				surname: "Admin Surname",
+				password: "secure-password",
+				phone: " +34600111222 ",
+			}),
+		).rejects.toThrow();
+
 		expect(createAdminSpy).not.toHaveBeenCalled();
 	});
 });

@@ -8,7 +8,7 @@ Este diseño no implementa el comando ni el script. No modifica endpoints ni pro
 
 ## 2. Estado actual
 
-- `Player` ya contiene `email`, `passwordHash`, `isAdmin` y `active`; el esquema Prisma exige también `name`.
+- `Player` ya contiene `email`, `passwordHash`, `isAdmin` y `active`; el esquema Prisma exige también `name` y `phone`.
 - El proyecto ya dispone de Prisma, `tsx` y la función `hashPassword()` basada en `scrypt`.
 - El repositorio de autenticación no ofrece actualmente una operación para crear usuarios.
 - `createApp()` no es un punto de entrada adecuado para este script: por defecto configura repositorios en memoria. El comando debe conectarse directamente a Prisma y exigir `DATABASE_URL`.
@@ -16,10 +16,10 @@ Este diseño no implementa el comando ni el script. No modifica endpoints ni pro
 ## 3. Necesidades y comportamiento
 
 - Añadir un script npm —por ejemplo, `admin:create`— que ejecute `scripts/create-admin.ts` con `tsx`.
-- Solicitar el correo y la contraseña de forma interactiva; ocultar la contraseña mientras se escribe y no aceptarla como argumento de línea de comandos.
-- Normalizar el correo con las mismas reglas que el acceso (eliminar espacios y convertir a minúsculas), validar su formato y aplicar a la contraseña los límites existentes de 8 a 128 caracteres.
+- Solicitar el nombre, teléfono, correo y contraseña de forma interactiva; ocultar la contraseña mientras se escribe y no aceptarla como argumento de línea de comandos. El teléfono es obligatorio, no vacío y único.
+- Normalizar el teléfono eliminando espacios externos; validar que no esté vacío y que no pertenezca a otra cuenta. Normalizar el correo con las mismas reglas que el acceso (eliminar espacios y convertir a minúsculas), validar su formato y aplicar a la contraseña los límites existentes de 8 a 128 caracteres.
 - Generar `passwordHash` mediante `hashPassword()`; nunca guardar ni mostrar la contraseña en texto plano.
-- Crear el registro con `isAdmin: true` y `active: true`. Rechazar un correo ya existente sin modificar ni elevar los permisos de esa cuenta.
+- Crear el registro con `isAdmin: true` y `active: true`. Rechazar un correo o teléfono ya existente sin modificar ni elevar los permisos de esa cuenta.
 - Informar del resultado sin imprimir el hash. Ante configuración ausente, entrada inválida, correo duplicado o error de base de datos, finalizar con un error explícito y código de salida distinto de cero.
 - Cerrar la conexión de Prisma al terminar, tanto si la operación tiene éxito como si falla.
 
@@ -36,8 +36,8 @@ El comando solicitará también el nombre visible, porque el modelo Prisma lo re
 ## 6. Pasos de implementación
 
 1. Añadir `admin:create` en `package.json` para ejecutar `scripts/create-admin.ts` con `tsx`.
-2. Comprobar `DATABASE_URL`, solicitar y validar nombre, correo y contraseña, normalizar el correo y rechazar cuentas existentes.
+2. Comprobar `DATABASE_URL`, solicitar y validar nombre, teléfono, correo y contraseña, normalizar teléfono y correo, y rechazar cuentas existentes por email o teléfono.
 3. Delegar validación, normalización, hashing y reglas de duplicidad al caso de uso `src/domain/Admin/CreateAdminUseCase.ts`, usando una interfaz de repositorio.
-4. Implementar el adaptador Prisma en `src/infrastructure/persistence/Admin/`; crear el registro como activo y administrador, y gestionar también la carrera de correo duplicado mediante la restricción única.
+4. Implementar el adaptador Prisma en `src/infrastructure/persistence/Admin/`; crear el registro como activo y administrador, y gestionar también las carreras de email o teléfono duplicados mediante sus restricciones únicas.
 5. Mantener el script como capa de interacción y composición; desconectar Prisma en un bloque `finally` y mostrar errores explícitos con código de salida distinto de cero.
 6. Verificar con pruebas de caso de uso y una base de datos de desarrollo la creación, la contraseña enmascarada, los duplicados, datos inválidos y fallos de conexión. No usar credenciales reales en las pruebas.

@@ -4,6 +4,7 @@ import { hashPassword } from "../Auth/Util/Password";
 import { IPlayerRepository } from "../../infrastructure/persistence/Player/IPlayerRepository";
 import {
 	AdminEmailAlreadyExistsError,
+	AdminPhoneAlreadyExistsError,
 	InvalidAdminRequestError,
 } from "./error/AdminError";
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "../Auth/Constants";
@@ -12,6 +13,7 @@ import { CreateAdminInputDto } from "./dto/CreateAdminInputDto";
 const emailSchema = z.string().trim().toLowerCase().pipe(z.email());
 const nameSchema = z.string().trim().min(1);
 const surnameSchema = z.string().min(1);
+const phoneSchema = z.string().trim().min(9).max(15);
 const passwordSchema = z
 	.string()
 	.min(MIN_PASSWORD_LENGTH)
@@ -39,6 +41,11 @@ export class CreateAdminUseCase {
 			throw new InvalidAdminRequestError("Surname cannot be empty.");
 		}
 
+		const phone = phoneSchema.safeParse(input.phone);
+		if (!phone.success) {
+			throw new InvalidAdminRequestError("Phone cannot be empty.");
+		}
+
 		const password = passwordSchema.safeParse(input.password);
 		if (!password.success) {
 			throw new InvalidAdminRequestError(
@@ -49,6 +56,9 @@ export class CreateAdminUseCase {
 		if (await this.playerRepository.findByEmail(email.data)) {
 			throw new AdminEmailAlreadyExistsError();
 		}
+		if (await this.playerRepository.findByPhone(phone.data)) {
+			throw new AdminPhoneAlreadyExistsError();
+		}
 
 		const passwordHash = await hashPassword(password.data);
 		const created = await this.adminRepository.createAdmin({
@@ -58,10 +68,14 @@ export class CreateAdminUseCase {
 			nickname: null,
 			position: null,
 			passwordHash,
+			phone: phone.data,
 			isAdmin: true,
 			active: true,
 		});
 		if (!created) {
+			if (await this.playerRepository.findByPhone(phone.data)) {
+				throw new AdminPhoneAlreadyExistsError();
+			}
 			throw new AdminEmailAlreadyExistsError();
 		}
 

@@ -487,6 +487,7 @@ paths:
       x-business-rules:
         - The player identity is taken from the authenticated token; clients cannot select another player.
         - Passwords and password hashes are never returned.
+        - Every player record has a non-empty phone; it is always included in the response.
     patch:
       tags: [Players]
       summary: Actualizar la propia información
@@ -521,6 +522,7 @@ paths:
       x-business-rules:
         - The player identity is taken from the authenticated token; clients cannot select another player.
         - Only name, surname, nickname, position, email, and phone can be updated.
+        - Phone is optional in this partial update; if omitted, the current phone is retained. If provided, it must not be empty or null and must be unique.
         - Nickname is optional; when provided, it must not be empty and must be unique.
         - Position can be left, right, or null; null clears the position preference.
         - Active status and administrator role cannot be changed through this operation.
@@ -619,6 +621,7 @@ paths:
       x-business-rules:
         - Email is normalized by trimming whitespace and converting it to lowercase.
         - Email must be unique after normalization.
+        - Phone is required, non-empty, and unique for every player.
         - Surname is required.
         - Nickname is optional; when provided, it must not be empty and must be unique.
         - Position can be left, right, or null; when omitted, it is null.
@@ -685,6 +688,7 @@ paths:
       x-business-rules:
         - Requires administrator privileges and can update any player.
         - Only name, surname, nickname, position, email, phone, and isAdmin can be updated.
+        - Phone is optional in this partial update; if omitted, the current phone is retained. If provided, it must not be empty or null and must be unique.
         - Nickname is optional; when provided, it must not be empty and must be unique.
         - Position can be left, right, or null; null clears the position preference.
         - Email must be unique after normalization.
@@ -1180,6 +1184,7 @@ components:
         phone:
           type: string
           minLength: 1
+          description: Teléfono obligatorio, no vacío y único; nunca puede ser null.
           example: '+34600111222'
         active:
           type: boolean
@@ -1357,6 +1362,7 @@ components:
         phone:
           type: string
           minLength: 1
+          description: Obligatorio para todo jugador; siempre es no nulo, no vacío y único.
           example: '+34600111222'
         active:
           type: boolean
@@ -1400,6 +1406,7 @@ components:
         phone:
           type: string
           minLength: 1
+          description: Obligatorio al crear un jugador; debe ser no vacío y único.
         active:
           type: boolean
         position:
@@ -1408,6 +1415,7 @@ components:
           enum: [left, right]
     UpdatePlayerRequest:
       type: object
+      description: Actualización parcial. Si phone se omite, se conserva el actual; si se proporciona, no puede ser null ni vacío.
       minProperties: 1
       additionalProperties: false
       properties:
@@ -1430,10 +1438,12 @@ components:
         phone:
           type: string
           minLength: 1
+          description: Teléfono opcional en esta actualización parcial; si se proporciona, debe ser no vacío y único.
         isAdmin:
           type: boolean
     UpdateOwnPlayerRequest:
       type: object
+      description: Actualización parcial. Si phone se omite, se conserva el actual; si se proporciona, no puede ser null ni vacío.
       minProperties: 1
       additionalProperties: false
       properties:
@@ -1456,6 +1466,7 @@ components:
         phone:
           type: string
           minLength: 1
+          description: Teléfono opcional en esta actualización parcial; si se proporciona, debe ser no vacío y único.
     UpdatePlayerStatusRequest:
       type: object
       required: [active]

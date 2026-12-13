@@ -7,6 +7,7 @@ export interface AdminRecord {
 	nickname: string | null;
 	position: PlayerPosition | null;
 	passwordHash: string;
+	phone: string;
 	isAdmin: true;
 	active: true;
 }

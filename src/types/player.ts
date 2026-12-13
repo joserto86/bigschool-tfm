@@ -7,7 +7,7 @@ export interface PlayerProfile {
 	nickname?: string;
 	position: PlayerPosition | null;
 	email: string;
-	phone: string | null;
+	phone: string;
 	createdAt: Date;
 	updatedAt: Date | null;
 }

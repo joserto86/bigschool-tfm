@@ -7,7 +7,13 @@ export class InMemoryAdminRepository implements IAdminRepository {
 
 	async createAdmin(player: AdminRecord): Promise<boolean> {
 		const email = player.email.trim().toLowerCase();
-		if (this.players.has(email)) {
+		const phone = player.phone.trim();
+		if (
+			this.players.has(email) ||
+			Array.from(this.players.values()).some(
+				(existingPlayer) => existingPlayer.phone === phone,
+			)
+		) {
 			return false;
 		}
 
@@ -18,7 +24,7 @@ export class InMemoryAdminRepository implements IAdminRepository {
 			nickname: player.nickname,
 			position: player.position,
 			email: email,
-			phone: null,
+			phone,
 			passwordHash: player.passwordHash,
 			isAdmin: true,
 			active: true,

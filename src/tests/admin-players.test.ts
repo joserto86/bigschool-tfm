@@ -155,6 +155,21 @@ describe("Admin Players API", () => {
 			expect(duplicate.body.code).toBe("CONFLICT");
 		});
 
+		it.each([
+			["missing", undefined],
+			["null", null],
+			["empty", ""],
+			["whitespace-only", "   "],
+		])("rejects a %s phone number", async (_case, phone) => {
+			const response = await createPlayer({ phone });
+
+			expect(response.status).toBe(400);
+			expect(response.body).toMatchObject({
+				code: "INVALID_REQUEST",
+				message: expect.any(String),
+			});
+		});
+
 		it("requires surname and leaves an omitted nickname unset", async () => {
 			const missingSurname = await createPlayer({ surname: undefined });
 			expect(missingSurname.status).toBe(400);
@@ -496,6 +511,36 @@ describe("Admin Players API", () => {
 			expect(empty.status).toBe(400);
 			expect(unknown.status).toBe(400);
 			expect(invalid.status).toBe(400);
+		});
+
+		it.each([
+			["null", null],
+			["empty", ""],
+			["whitespace-only", "   "],
+		])("rejects a %s phone number", async (_case, phone) => {
+			const created = await createPlayer();
+			const response = await request(app)
+				.patch(`/api/admin/players/${created.body.id}`)
+				.set("Authorization", adminAuthorization)
+				.send({ phone });
+
+			expect(response.status).toBe(400);
+			expect(response.body).toMatchObject({
+				code: "INVALID_REQUEST",
+				message: expect.any(String),
+			});
+		});
+
+		it("retains the current phone when it is omitted from a partial update", async () => {
+			const created = await createPlayer();
+			const response = await request(app)
+				.patch(`/api/admin/players/${created.body.id}`)
+				.set("Authorization", adminAuthorization)
+				.send({ name: "Updated without changing phone" });
+
+			expect(response.status).toBe(200);
+			expect(response.body.phone).toBe(created.body.phone);
+			expect(response.body.phone).toEqual(expect.any(String));
 		});
 	});
 

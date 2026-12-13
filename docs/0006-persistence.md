@@ -224,6 +224,7 @@ model Player {
   nickname      String?  @unique
   position      PlayerPosition?
   passwordHash  String   @map("password_hash")
+  phone         String   @unique
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")
 
@@ -234,10 +235,13 @@ model Player {
 }
 ```
 
-`surname` es obligatorio. `nickname` puede omitirse y tiene una restricción `UNIQUE`;
+`surname` y `phone` son obligatorios. `phone` no admite `NULL` ni una cadena vacía
+y debe ser único. `nickname` puede omitirse y tiene una restricción `UNIQUE`;
 `position` admite `left`, `right` o `null`, sin valor por defecto.
 La migración rellena los apellidos existentes con un espacio en blanco y elimina
 el valor por defecto temporal, por lo que las nuevas altas deben proporcionar `surname`.
+Antes de hacer `phone` obligatorio, los registros existentes sin un teléfono válido
+deben resolverse explícitamente; no se deben inventar valores para completar la migración.
 
 ```prisma
 enum PlayerPosition {
@@ -336,6 +340,7 @@ Se recomienda reforzar, además de la lógica de dominio, las siguientes restric
 
 - `UNIQUE (email)` en `players`
 - `UNIQUE (nickname)` en `players`
+- `NOT NULL (phone)` y `UNIQUE (phone)` en `players`
 - `UNIQUE (match_id, player_id)` en `match_players`
 - `UNIQUE (match_id, slot)` en `match_players`
 - `CHECK (status IN ('OPEN', 'COMPLETED', 'CONFIRMED', 'CANCELLED'))` en `matches`
