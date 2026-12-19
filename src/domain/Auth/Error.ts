@@ -39,3 +39,10 @@ export class PhoneAlreadyExistsError extends Error {
 		this.name = "PhoneAlreadyExistsError";
 	}
 }
+
+export class RateLimitExceededError extends Error {
+	constructor() {
+		super("Too many attempts. Please try again later.");
+		this.name = "RateLimitExceededError";
+	}
+}

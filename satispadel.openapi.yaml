@@ -360,6 +360,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
 
   /api/auth/register:
     post:
@@ -400,6 +402,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '409':
           $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
       x-business-rules:
         - The request must contain exactly name, surname, email, phone, and password.
         - Email is normalized to lowercase and name, surname, and phone are trimmed.
@@ -468,6 +472,8 @@ paths:
                 $ref: '#/components/schemas/AccessTokenResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
 
   /api/auth/logout:
     post:
@@ -1663,6 +1669,15 @@ components:
               value:
                 code: CONFLICT
                 message: Phone already exists.
+    TooManyRequests:
+      description: Demasiados intentos. Inténtelo de nuevo más tarde.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: RATE_LIMIT_EXCEEDED
+            message: Too many attempts. Please try again later.
   securitySchemes:
     bearerAuth:
       type: http

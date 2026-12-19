@@ -7,6 +7,7 @@ import { RefreshTokenUseCase } from "../../../domain/Auth/RefreshTokenUseCase";
 import { AuthController } from "../controllers/AuthController";
 import { IAuthRepository } from "../../persistence/Auth/IAuthRepository";
 import { IPlayerRepository } from "../../persistence/Player/IPlayerRepository";
+import { createRateLimitConfig, createAuthRateLimiters } from "../../auth/rateLimit";
 
 export function createAuthRouter(
 	authRepository: IAuthRepository,
@@ -14,6 +15,9 @@ export function createAuthRouter(
 	signingKey: Uint8Array,
 	authenticate: RequestHandler,
 ): Router {
+	const config = createRateLimitConfig();
+	const { login, register, refresh } = createAuthRateLimiters(config);
+
 	const router = Router();
 
 	const loginUseCase = new LoginUseCase(authRepository, playerRepository, signingKey);
@@ -33,11 +37,11 @@ export function createAuthRouter(
 		logoutUseCase,
 	);
 
-	router.post("/login", authController.login);
-	router.post("/register", authController.register);
+	router.post("/login", login, authController.login);
+	router.post("/register", register, authController.register);
 	router.post("/password", authenticate, authController.changePassword);
 	router.post("/logout", authenticate, authController.logout);
-	router.post("/refresh", authController.refresh);
+	router.post("/refresh", refresh, authController.refresh);
 
 	return router;
 }
