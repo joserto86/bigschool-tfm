@@ -30,9 +30,12 @@ export class LeaveMatchUseCase {
 		}
 
 		match.players.splice(playerIndex, 1);
+		match.updatedAt = new Date();
 
 		if (match.players.length === 0) {
 			await this.matchRepository.deleteById(matchId);
+		} else {
+			await this.matchRepository.update(match);
 		}
 	}
 }
