@@ -9,7 +9,7 @@ import {
 export class ConfirmMatchUseCase {
 	constructor(private readonly matchRepository: IMatchRepository) {}
 
-	async execute(input: ConfirmMatchInputDto): Promise<ConfirmMatchResultDto> {
+	async execute(input: ConfirmMatchInputDto): Promise<ConfirmMatchResultDto> {				
 		const { matchId, playerId, decision } = input;
 		const match = await this.matchRepository.findById(matchId);
 
@@ -27,8 +27,16 @@ export class ConfirmMatchUseCase {
 			throw new PlayerNotInMatchError(playerId, matchId);
 		}
 
+		// Update the player's confirmation decision
 		player.confirmation = decision;
+		match.players.find((p) => {
+			if (p.playerId === playerId) {
+				p.confirmation = decision;
+			}
+		})
+		match.updatedAt = new Date();		
 
+		// Apply state transitions based on the decision
 		if (decision === "DECLINED") {
 			match.status = "CANCELLED";
 		} else if (match.players.every((p) => p.confirmation === "CONFIRMED")) {
@@ -36,7 +44,6 @@ export class ConfirmMatchUseCase {
 		}
 
 		const result = await this.matchRepository.update(match);
-
 		return {
 			matchId: result.id,
 			playerId,
