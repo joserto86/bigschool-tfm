@@ -327,5 +327,305 @@ describe("Matches API", () => {
 				message: expect.any(String),
 			});
 		});
+
+		it("registers a player in the next free slot", async () => {
+			const dateTime = new Date(Date.now() + 3600 * 1000).toISOString();
+			const created = await request(app)
+				.post("/api/matches")
+				.set("Authorization", await createAuthorization("player-1"))
+				.send({ dateTime });
+
+			const response = await request(app)
+				.post(`/api/matches/${created.body.id}/players`)
+				.set("Authorization", await createAuthorization("player-2"));
+
+			expect(created.status).toBe(201);
+			expect(response.status).toBe(201);
+			expect(response.body).toMatchObject({
+				matchId: created.body.id,
+				playerId: "player-2",
+				slot: 2,
+				matchStatus: "OPEN",
+				confirmation: null,
+			});
+		});
+
+		it("marks the match as COMPLETED when the fourth player joins", async () => {
+			const dateTime = new Date(Date.now() + 3600 * 1000).toISOString();
+			const created = await request(app)
+				.post("/api/matches")
+				.set("Authorization", await createAuthorization("player-1"))
+				.send({ dateTime });
+			await request(app)
+				.post(`/api/matches/${created.body.id}/players`)
+				.set("Authorization", await createAuthorization("player-2"));
+			await request(app)
+				.post(`/api/matches/${created.body.id}/players`)
+				.set("Authorization", await createAuthorization("player-3"));
+			const response = await request(app)
+				.post(`/api/matches/${created.body.id}/players`)
+				.set("Authorization", await createAuthorization("player-4"));
+
+			expect(response.status).toBe(201);
+			expect(response.body.slot).toBe(4);
+			expect(response.body.matchStatus).toBe("COMPLETED");
+		});
+
+		it("rejects registering a player already in the match", async () => {
+			const dateTime = new Date(Date.now() + 3600 * 1000).toISOString();
+			const created = await request(app)
+				.post("/api/matches")
+				.set("Authorization", authorization)
+				.send({ dateTime });
+
+			const response = await request(app)
+				.post(`/api/matches/${created.body.id}/players`)
+				.set("Authorization", authorization);
+
+			expect(created.status).toBe(201);
+			expect(response.status).toBe(409);
+			expect(response.body.code).toBe("PLAYER_ALREADY_REGISTERED");
+		});
+
+		it("rejects joining a full match", async () => {
+			const dateTime = new Date(Date.now() + 3600 * 1000).toISOString();
+			const created = await request(app)
+				.post("/api/matches")
+				.set("Authorization", await createAuthorization("player-1"))
+				.send({ dateTime });
+			await request(app)
+				.post(`/api/matches/${created.body.id}/players`)
+				.set("Authorization", await createAuthorization("player-2"));
+			await request(app)
+				.post(`/api/matches/${created.body.id}/players`)
+				.set("Authorization", await createAuthorization("player-3"));
+			await request(app)
+				.post(`/api/matches/${created.body.id}/players`)
+				.set("Authorization", await createAuthorization("player-4"));
+			const response = await request(app)
+				.post(`/api/matches/${created.body.id}/players`)
+				.set("Authorization", await createAuthorization("player-5"));
+
+			expect(response.status).toBe(409);
+			expect(response.body.code).toBe("MATCH_FULL");
+		});
+	});
+
+	describe("DELETE /api/matches/{matchId}/players", () => {
+		it("unsets the authenticated player from an OPEN match", async () => {
+			const dateTime = new Date(Date.now() + 3600 * 1000).toISOString();
+			const created = await request(app)
+				.post("/api/matches")
+				.set("Authorization", await createAuthorization("player-1"))
+				.send({ dateTime });
+
+			const response = await request(app)
+				.delete(`/api/matches/${created.body.id}/players`)
+				.set("Authorization", await createAuthorization("player-1"));
+
+			expect(created.status).toBe(201);
+			expect(response.status).toBe(204);
+
+			const getResponse = await request(app)
+				.get(`/api/matches/${created.body.id}`)
+				.set("Authorization", await createAuthorization("player-2"));
+
+			expect(getResponse.status).toBe(404);
+		});
+
+		it("returns 404 when the match does not exist", async () => {
+			const response = await request(app)
+				.delete("/api/matches/does-not-exist/players")
+				.set("Authorization", authorization);
+
+			expect(response.status).toBe(404);
+			expect(response.body.code).toBe("MATCH_NOT_FOUND");
+		});
+
+		it("returns 404 when the player is not registered in the match", async () => {
+			const dateTime = new Date(Date.now() + 3600 * 1000).toISOString();
+			const created = await request(app)
+				.post("/api/matches")
+				.set("Authorization", await createAuthorization("player-1"))
+				.send({ dateTime });
+
+			const response = await request(app)
+				.delete(`/api/matches/${created.body.id}/players`)
+				.set("Authorization", await createAuthorization("player-2"));
+
+			expect(created.status).toBe(201);
+			expect(response.status).toBe(404);
+			expect(response.body.code).toBe("MATCH_NOT_FOUND");
+		});
+
+		it("rejects leaving a match that is not OPEN", async () => {
+			const dateTime = new Date(Date.now() + 3600 * 1000).toISOString();
+			const created = await request(app)
+				.post("/api/matches")
+				.set("Authorization", await createAuthorization("player-1"))
+				.send({ dateTime });
+			await request(app)
+				.post(`/api/matches/${created.body.id}/players`)
+				.set("Authorization", await createAuthorization("player-2"));
+			await request(app)
+				.post(`/api/matches/${created.body.id}/players`)
+				.set("Authorization", await createAuthorization("player-3"));
+			await request(app)
+				.post(`/api/matches/${created.body.id}/players`)
+				.set("Authorization", await createAuthorization("player-4"));
+
+			const response = await request(app)
+				.delete(`/api/matches/${created.body.id}/players`)
+				.set("Authorization", await createAuthorization("player-1"));
+
+			expect(response.status).toBe(409);
+			expect(response.body.code).toBe("MATCH_NOT_OPEN");
+		});
+	});
+
+	describe("POST /api/matches/{matchId}/confirmation", () => {
+		it("confirms a player in a completed match", async () => {
+			const dateTime = new Date(Date.now() + 3600 * 1000).toISOString();
+			const created = await request(app)
+				.post("/api/matches")
+				.set("Authorization", await createAuthorization("player-1"))
+				.send({ dateTime });
+			await request(app)
+				.post(`/api/matches/${created.body.id}/players`)
+				.set("Authorization", await createAuthorization("player-2"));
+			await request(app)
+				.post(`/api/matches/${created.body.id}/players`)
+				.set("Authorization", await createAuthorization("player-3"));
+			await request(app)
+				.post(`/api/matches/${created.body.id}/players`)
+				.set("Authorization", await createAuthorization("player-4"));
+
+			const response = await request(app)
+				.post(`/api/matches/${created.body.id}/confirmation`)
+				.set("Authorization", await createAuthorization("player-1"))
+				.send({ decision: "CONFIRMED" });
+
+			expect(created.status).toBe(201);
+			expect(response.status).toBe(200);
+			expect(response.body).toMatchObject({
+				matchId: created.body.id,
+				playerId: "player-1",
+				decision: "CONFIRMED",
+				matchStatus: "COMPLETED",
+			});
+		});
+
+		it("confirms the match when the fourth player confirms", async () => {
+			const dateTime = new Date(Date.now() + 3600 * 1000).toISOString();
+			const created = await request(app)
+				.post("/api/matches")
+				.set("Authorization", await createAuthorization("player-1"))
+				.send({ dateTime });
+			await request(app)
+				.post(`/api/matches/${created.body.id}/players`)
+				.set("Authorization", await createAuthorization("player-2"));
+			await request(app)
+				.post(`/api/matches/${created.body.id}/players`)
+				.set("Authorization", await createAuthorization("player-3"));
+			await request(app)
+				.post(`/api/matches/${created.body.id}/players`)
+				.set("Authorization", await createAuthorization("player-4"));
+
+			await request(app)
+				.post(`/api/matches/${created.body.id}/confirmation`)
+				.set("Authorization", await createAuthorization("player-1"))
+				.send({ decision: "CONFIRMED" });
+			await request(app)
+				.post(`/api/matches/${created.body.id}/confirmation`)
+				.set("Authorization", await createAuthorization("player-2"))
+				.send({ decision: "CONFIRMED" });
+			await request(app)
+				.post(`/api/matches/${created.body.id}/confirmation`)
+				.set("Authorization", await createAuthorization("player-3"))
+				.send({ decision: "CONFIRMED" });
+			const response = await request(app)
+				.post(`/api/matches/${created.body.id}/confirmation`)
+				.set("Authorization", await createAuthorization("player-4"))
+				.send({ decision: "CONFIRMED" });
+
+			expect(response.status).toBe(200);
+			expect(response.body.matchStatus).toBe("CONFIRMED");
+		});
+
+		it("cancels the match when a player declines", async () => {
+			const dateTime = new Date(Date.now() + 3600 * 1000).toISOString();
+			const created = await request(app)
+				.post("/api/matches")
+				.set("Authorization", await createAuthorization("player-1"))
+				.send({ dateTime });
+			await request(app)
+				.post(`/api/matches/${created.body.id}/players`)
+				.set("Authorization", await createAuthorization("player-2"));
+			await request(app)
+				.post(`/api/matches/${created.body.id}/players`)
+				.set("Authorization", await createAuthorization("player-3"));
+			await request(app)
+				.post(`/api/matches/${created.body.id}/players`)
+				.set("Authorization", await createAuthorization("player-4"));
+
+			const response = await request(app)
+				.post(`/api/matches/${created.body.id}/confirmation`)
+				.set("Authorization", await createAuthorization("player-1"))
+				.send({ decision: "DECLINED" });
+
+			expect(response.status).toBe(200);
+			expect(response.body.matchStatus).toBe("CANCELLED");
+		});
+
+		it("returns 404 when the match does not exist", async () => {
+			const response = await request(app)
+				.post("/api/matches/does-not-exist/confirmation")
+				.set("Authorization", authorization)
+				.send({ decision: "CONFIRMED" });
+
+			expect(response.status).toBe(404);
+			expect(response.body.code).toBe("MATCH_NOT_FOUND");
+		});
+
+		it("returns 409 when the match is not completed", async () => {
+			const created = await request(app)
+				.post("/api/matches")
+				.set("Authorization", authorization)
+				.send({ dateTime: new Date(Date.now() + 3600 * 1000).toISOString() });
+
+			const response = await request(app)
+				.post(`/api/matches/${created.body.id}/confirmation`)
+				.set("Authorization", authorization)
+				.send({ decision: "CONFIRMED" });
+
+			expect(created.status).toBe(201);
+			expect(response.status).toBe(409);
+			expect(response.body.code).toBe("MATCH_NOT_COMPLETED");
+		});
+
+		it("returns 409 when the player is not registered in the match", async () => {
+			const dateTime = new Date(Date.now() + 3600 * 1000).toISOString();
+			const created = await request(app)
+				.post("/api/matches")
+				.set("Authorization", await createAuthorization("player-1"))
+				.send({ dateTime });
+			await request(app)
+				.post(`/api/matches/${created.body.id}/players`)
+				.set("Authorization", await createAuthorization("player-2"));
+			await request(app)
+				.post(`/api/matches/${created.body.id}/players`)
+				.set("Authorization", await createAuthorization("player-3"));
+			await request(app)
+				.post(`/api/matches/${created.body.id}/players`)
+				.set("Authorization", await createAuthorization("player-4"));
+
+			const response = await request(app)
+				.post(`/api/matches/${created.body.id}/confirmation`)
+				.set("Authorization", await createAuthorization("player-5"))
+				.send({ decision: "CONFIRMED" });
+
+			expect(response.status).toBe(409);
+			expect(response.body.code).toBe("MATCH_NOT_COMPLETED");
+		});
 	});
 });

@@ -30,7 +30,8 @@ export class CreateMatchUseCase {
 			const alreadyScheduled = matches.some(
 				(match) =>
 					new Date(match.dateTime).getTime() === parsedDateTime.getTime() &&
-					match.players.some((player) => player.playerId === playerId),
+					match.players.some((player) => player.playerId === playerId) &&
+					match.status !== "CANCELLED",
 			);
 			if (alreadyScheduled) {
 				throw new PlayerAlreadyScheduledError(playerId, dateTime);

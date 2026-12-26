@@ -201,9 +201,9 @@ El `matchId` es quien identifica inequívocamente un partido.
 
 ---
 
-### RN-05 - Un jugador no puede inscribirse en varios partidos a la misma fecha y hora
+### RN-05 - Un jugador no puede inscribirse en varios partidos a la misma fecha y hora siempre que estén en estado `OPEN` o `COMPLETED`.
 
-Dado que puede haber varios partidos a la misma hora, un jugador no puede inscribirse en más de uno de ellos, es fisicamente imposible que un jugador esté en dos partidos a la vez.
+Dado que puede haber varios partidos a la misma hora, un jugador no puede inscribirse en más de uno de ellos, es fisicamente imposible que un jugador esté en dos partidos a la vez, siempre y cuando el partido esté en estado `OPEN` o `COMPLETED`.
 
 ### RN-06 — Inscripción mediante `matchId`
 
